@@ -141,6 +141,71 @@
         ]
       }
     },
+    "/api/v1/auth/password": {
+      "put": {
+        "responses": {
+          "422": {
+            "$ref": "#/components/responses/UNPROCESSABLE_CONTENT"
+          },
+          "403": {
+            "description": "Wrong current password",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Password too short",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Password"
+              }
+            }
+          }
+        },
+        "summary": "Set or change your password",
+        "description": "Accounts created through single sign-on have no password until one is set here, which\nLast.fm clients need to log in. If you already have a password, the current one is\nrequired. Other signed-in sessions are signed out.",
+        "tags": [
+          "Auth"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
     "/api/v1/auth/me": {
       "get": {
         "responses": {
@@ -4245,6 +4310,11 @@
             "readOnly": true,
             "description": "Whether you have a profile image"
           },
+          "has_password": {
+            "type": "boolean",
+            "readOnly": true,
+            "description": "Whether you have a password (accounts made via SSO may not)"
+          },
           "avatar_source": {
             "type": "string",
             "enum": [
@@ -4303,6 +4373,26 @@
         "required": [
           "password",
           "username"
+        ],
+        "additionalProperties": false
+      },
+      "Password": {
+        "type": "object",
+        "properties": {
+          "new_password": {
+            "type": "string",
+            "writeOnly": true,
+            "minLength": 8,
+            "maxLength": 255
+          },
+          "current_password": {
+            "type": "string",
+            "writeOnly": true,
+            "description": "Required if you already have a password"
+          }
+        },
+        "required": [
+          "new_password"
         ],
         "additionalProperties": false
       },

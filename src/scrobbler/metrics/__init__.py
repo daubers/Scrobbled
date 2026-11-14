@@ -96,6 +96,11 @@ registrations_total = Counter(
     "scrobbler_registrations_total",
     "User registrations",
 )
+password_changes_total = Counter(
+    "scrobbler_password_changes_total",
+    "Passwords set (no previous password) or changed",
+    ["kind"],
+)
 
 # History imports (counted by the import worker)
 imports_total = Counter(

@@ -24,6 +24,10 @@ class UserSchema(Schema):
     has_avatar = fields.Boolean(
         dump_only=True, metadata={"description": "Whether you have a profile image"}
     )
+    has_password = fields.Boolean(
+        dump_only=True,
+        metadata={"description": "Whether you have a password (accounts made via SSO may not)"},
+    )
     avatar_source = fields.String(
         dump_only=True,
         validate=validate.OneOf(["none", "upload", "gravatar"]),
@@ -50,6 +54,16 @@ class RegisterSchema(Schema):
 class LoginSchema(Schema):
     username = fields.String(required=True)
     password = fields.String(required=True, load_only=True)
+
+
+class PasswordSchema(Schema):
+    new_password = fields.String(
+        required=True, load_only=True, validate=validate.Length(min=8, max=255)
+    )
+    current_password = fields.String(
+        load_only=True,
+        metadata={"description": "Required if you already have a password"},
+    )
 
 
 class TokenSchema(Schema):

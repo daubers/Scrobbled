@@ -3,7 +3,14 @@ from flask_smorest import Blueprint, abort
 
 from scrobbler import metrics
 from scrobbler.api.decorators import authenticated, bearer_token
-from scrobbler.schemas import ErrorSchema, LoginSchema, RegisterSchema, TokenSchema, UserSchema
+from scrobbler.schemas import (
+    ErrorSchema,
+    LoginSchema,
+    PasswordSchema,
+    RegisterSchema,
+    TokenSchema,
+    UserSchema,
+)
 from scrobbler.services import accounts
 
 blp = Blueprint("Auth", __name__, description="Web UI accounts and login")
@@ -51,6 +58,28 @@ def logout():
     Revokes the bearer token used for this request.
     """
     accounts.revoke_ui_token(bearer_token())
+
+
+@blp.route("/password", methods=["PUT"])
+@authenticated(blp)
+@blp.arguments(PasswordSchema)
+@blp.response(204)
+@blp.alt_response(400, schema=ErrorSchema, description="Password too short")
+@blp.alt_response(403, schema=ErrorSchema, description="Wrong current password")
+def set_password(body):
+    """Set or change your password
+
+    Accounts created through single sign-on have no password until one is set here, which
+    Last.fm clients need to log in. If you already have a password, the current one is
+    required. Other signed-in sessions are signed out.
+    """
+    try:
+        accounts.set_password(g.user, body["new_password"], body.get("current_password"))
+    except accounts.AccountError as err:
+        if err.code == "invalid_credentials":
+            metrics.auth_failures_total.labels(reason="wrong_current_password").inc()
+        abort(403 if err.code == "invalid_credentials" else 400, code=err.code, message=err.message)
+    accounts.revoke_other_ui_tokens(g.user, bearer_token())
 
 
 @blp.route("/me", methods=["GET"])
