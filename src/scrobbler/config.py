@@ -112,5 +112,7 @@ class TestConfig(Config):
     # environment; tests that need them turn them on, or override them, explicitly.
     LASTFM_API_KEY = ""
     FEDERATION_ENABLED = "0"
+    OIDC_ENABLED = "0"
+    API_BASE_URL = ""
     UI_BASE_URL = "http://localhost:8080"
     CORS_ORIGINS = ["http://localhost:8080"]

@@ -38,6 +38,10 @@ def create_app(config_object=None):
     from scrobbler import federation  # the only place the core touches federation
 
     federation.init_app(app)
+
+    from scrobbler import oidc  # optional sign-in provider; off unless OIDC_ENABLED
+
+    oidc.init_app(app)
     CORS(
         app,
         resources={r"/api/v1/*": {"origins": app.config["CORS_ORIGINS"]}},
