@@ -244,6 +244,318 @@
         ]
       }
     },
+    "/api/v1/auth/oidc/providers": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OidcProviders"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "Is single sign-on offered?",
+        "description": "The login page uses this to decide whether to show a sign-in button.",
+        "tags": [
+          "OIDC"
+        ]
+      }
+    },
+    "/api/v1/auth/oidc/login": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "next",
+            "description": "UI page to land on afterwards, e.g. `stats.html`",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "link_ticket",
+            "description": "From `POST /auth/oidc/link`; connects instead of signing in",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "422": {
+            "$ref": "#/components/responses/UNPROCESSABLE_CONTENT"
+          },
+          "404": {
+            "description": "Single sign-on isn't enabled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "302": {
+            "description": "To the provider's sign-in page",
+            "headers": {
+              "Location": {
+                "description": "Where to go next",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "Start signing in",
+        "description": "Send the browser here. It is redirected to the provider and, afterwards, to\n`callback`. With a `link_ticket` (from `POST /auth/oidc/link`) it connects the\nprovider to that user's account instead of signing in.",
+        "tags": [
+          "OIDC"
+        ]
+      }
+    },
+    "/api/v1/auth/oidc/callback": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "code",
+            "description": "Authorization code",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "error",
+            "description": "Set by the provider if sign-in failed",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "error_description",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "422": {
+            "$ref": "#/components/responses/UNPROCESSABLE_CONTENT"
+          },
+          "404": {
+            "description": "Single sign-on isn't enabled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "302": {
+            "description": "To the UI. Signing in: `login.html?code=...` on success, or `login.html?error=...`. Connecting: `account.html?oidc=linked` or `account.html?oidc_error=...`. Errors are one of `cancelled`, `state_invalid`, `token_invalid`, `idp_error`, `provisioning_disabled`, `already_linked` or `already_connected`.",
+            "headers": {
+              "Location": {
+                "description": "Where to go next",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "Where the provider sends the browser back to",
+        "description": "Register this URL as the redirect URI at the provider. It checks the sign-in state,\nexchanges the code, verifies the ID token and then either signs the user in (handing\nthe UI a one-time code to swap for a bearer token) or connects the provider to the\naccount that asked to.",
+        "tags": [
+          "OIDC"
+        ]
+      }
+    },
+    "/api/v1/auth/oidc/exchange": {
+      "post": {
+        "responses": {
+          "422": {
+            "$ref": "#/components/responses/UNPROCESSABLE_CONTENT"
+          },
+          "404": {
+            "description": "Single sign-on isn't enabled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown, already used or expired code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Token"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OidcExchange"
+              }
+            }
+          }
+        },
+        "summary": "Swap a sign-in code for a bearer token",
+        "description": "The code comes from the redirect back to the UI. It works once and expires after a\nminute. The response is the same as `POST /auth/login`.",
+        "tags": [
+          "OIDC"
+        ]
+      }
+    },
+    "/api/v1/auth/oidc/link": {
+      "post": {
+        "responses": {
+          "409": {
+            "description": "A provider is already connected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Single sign-on isn't enabled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OidcLinkStart"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "Start connecting your account to the provider",
+        "description": "Returns a path on this API. Navigate the browser to it (the API's origin plus this\npath): it signs in at the provider and comes back to the account page. The path is\nvalid for a minute.",
+        "tags": [
+          "OIDC"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "responses": {
+          "409": {
+            "description": "You'd have no way left to sign in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "Disconnect your single sign-on account",
+        "description": "You must have a password to fall back on; set one first with `PUT /auth/password`.",
+        "tags": [
+          "OIDC"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
     "/api/v1/apps": {
       "get": {
         "responses": {
@@ -4138,6 +4450,10 @@
       "description": "Web UI accounts and login"
     },
     {
+      "name": "OIDC",
+      "description": "Sign in through an OpenID Connect provider"
+    },
+    {
       "name": "Apps",
       "description": "API applications. Each has an API key and shared secret that a scrobbling client uses against the Last.fm-compatible `/2.0/` endpoint."
     },
@@ -4334,6 +4650,11 @@
             "readOnly": true,
             "description": "When it last changed"
           },
+          "oidc_linked": {
+            "readOnly": true,
+            "type": "boolean",
+            "description": "Whether a single sign-on account is connected to yours"
+          },
           "gravatar_enabled": {
             "readOnly": true,
             "type": "boolean",
@@ -4393,6 +4714,52 @@
         },
         "required": [
           "new_password"
+        ],
+        "additionalProperties": false
+      },
+      "OidcProviders": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether SSO is offered"
+          },
+          "label": {
+            "type": "string",
+            "description": "Name for the sign-in button; empty when not enabled"
+          }
+        },
+        "required": [
+          "enabled",
+          "label"
+        ],
+        "additionalProperties": false
+      },
+      "OidcExchange": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "writeOnly": true,
+            "description": "The one-time `code` the UI was sent back with"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "additionalProperties": false
+      },
+      "OidcLinkStart": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Path on this API (add the API's origin) to send the browser to",
+            "example": "/api/v1/auth/oidc/login?link_ticket=..."
+          }
+        },
+        "required": [
+          "url"
         ],
         "additionalProperties": false
       },

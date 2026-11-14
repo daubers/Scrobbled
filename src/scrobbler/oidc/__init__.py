@@ -1,7 +1,8 @@
 """OpenID Connect sign-in: optional and self-contained.
 
 The rest of Scrobbled only calls `init_app(app)` (from `create_app`). With OIDC_ENABLED
-off (the default) nothing is registered. See docs/design/oidc.md.
+off (the default) there is no client, and the API's routes (api/oidc.py) answer 404,
+except `providers`, which tells the UI SSO isn't offered. See docs/design/oidc.md.
 """
 
 import logging

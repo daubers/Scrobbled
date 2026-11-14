@@ -96,6 +96,18 @@ registrations_total = Counter(
     "scrobbler_registrations_total",
     "User registrations",
 )
+oidc_logins_total = Counter(
+    "scrobbler_oidc_logins_total",
+    "Single sign-on login attempts that reached the callback, by outcome",
+    [
+        "result"
+    ],  # success, cancelled, state_invalid, token_invalid, idp_error, provisioning_disabled
+)
+oidc_links_total = Counter(
+    "scrobbler_oidc_links_total",
+    "Connecting or disconnecting a single sign-on account, by outcome",
+    ["result"],  # success, unlinked, already_linked, already_connected, state_invalid, ...
+)
 password_changes_total = Counter(
     "scrobbler_password_changes_total",
     "Passwords set (no previous password) or changed",

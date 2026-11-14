@@ -72,3 +72,29 @@ def loads(value: str | None, secret_key: str, state_param: str | None) -> Flow:
     if not hmac.compare_digest(flow.state.encode(), state_param.encode()):
         raise StateError("state mismatch")
     return flow
+
+
+# --- Link tickets ---------------------------------------------------------------------
+# Connecting a provider to an existing account starts from a bearer-authenticated API
+# call, but the browser then has to navigate to the API (so the flow cookie can be set
+# on it). The ticket carries who asked across that one navigation.
+
+LINK_TICKET_MAX_AGE_SECONDS = 60
+_TICKET_SALT = "scrobbler-oidc-link-ticket"
+
+
+def make_link_ticket(user_id: int, secret_key: str) -> str:
+    return URLSafeTimedSerializer(secret_key, salt=_TICKET_SALT).dumps({"user_id": user_id})
+
+
+def read_link_ticket(value: str, secret_key: str) -> int:
+    try:
+        data = URLSafeTimedSerializer(secret_key, salt=_TICKET_SALT).loads(
+            value, max_age=LINK_TICKET_MAX_AGE_SECONDS
+        )
+        user_id = data["user_id"]
+    except (BadData, KeyError, TypeError) as err:
+        raise StateError("invalid or expired link ticket") from err
+    if not isinstance(user_id, int):
+        raise StateError("invalid link ticket")
+    return user_id

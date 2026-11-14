@@ -148,6 +148,17 @@ def auth(ui_token):
 
 from scrobbler.config import TestConfig as _TestConfig  # noqa: E402
 
+# --- OIDC ---------------------------------------------------------------------------
+
+
+class OidcTestConfig(_TestConfig):
+    OIDC_ENABLED = "1"
+    OIDC_ISSUER = "https://idp.test"
+    OIDC_CLIENT_ID = "scrobbler-client"
+    OIDC_CLIENT_SECRET = "s3cret/with+chars"
+    API_BASE_URL = "https://api.test"
+    UI_BASE_URL = "https://ui.test"
+
 
 class FederatedTestConfig(_TestConfig):
     FEDERATION_ENABLED = "1"
@@ -273,3 +284,24 @@ def _fast_rsa_keys(monkeypatch):
 
     monkeypatch.setattr(federation_keys.rsa, "generate_private_key", _pooled_rsa_key)
     monkeypatch.setattr(federation_helpers.rsa, "generate_private_key", _pooled_rsa_key)
+
+
+@pytest.fixture(scope="session")
+def oidc_app(app):
+    """A second app, with single sign-on on, sharing the test database."""
+    return create_app(OidcTestConfig)
+
+
+@pytest.fixture
+def idp(oidc_app):
+    """A fake OpenID provider, wired in as the oidc_app's provider for one test."""
+    from oidc_helpers import FakeIdp
+
+    fake = FakeIdp()
+    oidc_app.extensions["oidc_client"] = fake.client(oidc_app.extensions["oidc"])
+    return fake
+
+
+@pytest.fixture
+def oidc_client(oidc_app, idp):
+    return oidc_app.test_client()

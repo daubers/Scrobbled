@@ -3,7 +3,7 @@ validation and the generated OpenAPI document."""
 
 from flask import current_app
 from flask_smorest.fields import Upload
-from marshmallow import Schema, ValidationError, fields, validate, validates_schema
+from marshmallow import EXCLUDE, Schema, ValidationError, fields, validate, validates_schema
 
 
 class ErrorDetailSchema(Schema):
@@ -36,6 +36,13 @@ class UserSchema(Schema):
     avatar_updated_at = fields.DateTime(
         dump_only=True, allow_none=True, metadata={"description": "When it last changed"}
     )
+    oidc_linked = fields.Method(
+        "_oidc_linked",
+        metadata={
+            "type": "boolean",
+            "description": "Whether a single sign-on account is connected to yours",
+        },
+    )
     gravatar_enabled = fields.Method(
         "_gravatar_enabled",
         metadata={"type": "boolean", "description": "Whether this server offers Gravatar"},
@@ -43,6 +50,11 @@ class UserSchema(Schema):
 
     def _gravatar_enabled(self, _user) -> bool:
         return bool(current_app.config["AVATAR_GRAVATAR_ENABLED"])
+
+    def _oidc_linked(self, user) -> bool:
+        from scrobbler.oidc import service
+
+        return service.get_identity(user) is not None
 
 
 class RegisterSchema(Schema):
@@ -63,6 +75,51 @@ class PasswordSchema(Schema):
     current_password = fields.String(
         load_only=True,
         metadata={"description": "Required if you already have a password"},
+    )
+
+
+class OidcProvidersSchema(Schema):
+    enabled = fields.Boolean(required=True, metadata={"description": "Whether SSO is offered"})
+    label = fields.String(
+        required=True,
+        metadata={"description": "Name for the sign-in button; empty when not enabled"},
+    )
+
+
+class OidcLoginQuerySchema(Schema):
+    next = fields.String(
+        metadata={"description": "UI page to land on afterwards, e.g. `stats.html`"}
+    )
+    link_ticket = fields.String(
+        metadata={"description": "From `POST /auth/oidc/link`; connects instead of signing in"}
+    )
+
+
+class OidcCallbackQuerySchema(Schema):
+    class Meta:
+        unknown = EXCLUDE  # providers add parameters of their own (iss, session_state, ...)
+
+    code = fields.String(metadata={"description": "Authorization code"})
+    state = fields.String()
+    error = fields.String(metadata={"description": "Set by the provider if sign-in failed"})
+    error_description = fields.String()
+
+
+class OidcExchangeSchema(Schema):
+    code = fields.String(
+        required=True,
+        load_only=True,
+        metadata={"description": "The one-time `code` the UI was sent back with"},
+    )
+
+
+class OidcLinkStartSchema(Schema):
+    url = fields.String(
+        required=True,
+        metadata={
+            "description": "Path on this API (add the API's origin) to send the browser to",
+            "example": "/api/v1/auth/oidc/login?link_ticket=...",
+        },
     )
 
 
