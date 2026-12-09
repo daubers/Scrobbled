@@ -12,6 +12,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from scrobbler import metrics
 from scrobbler.extensions import db
 from scrobbler.models import ApiApp, AuthToken, Session, UiToken, User
+from scrobbler.services import timezones
 
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_.-]{2,32}$")
 MIN_PASSWORD_LENGTH = 8
@@ -67,7 +68,43 @@ def authenticate(username: str, password: str) -> User | None:
     if user is None:
         check_password_hash(_DUMMY_HASH, password)
         return None
+    if user.password_hash is None:
+        # An account that only signs in through OIDC; spend the same time as a real check.
+        check_password_hash(_DUMMY_HASH, password)
+        return None
     return user if check_password_hash(user.password_hash, password) else None
+
+
+def set_password(user: User, new_password: str, current_password: str | None = None) -> str:
+    """Set or change a user's password and return "set" or "change".
+
+    A user who already has a password must give the current one; an OIDC-only user
+    (no password yet) doesn't need to. Raises AccountError.
+    """
+    if len(new_password) < MIN_PASSWORD_LENGTH:
+        raise AccountError(
+            "weak_password", f"Passwords must be at least {MIN_PASSWORD_LENGTH} characters"
+        )
+    kind = "set"
+    if user.password_hash is not None:
+        kind = "change"
+        if current_password is None or not check_password_hash(
+            user.password_hash, current_password
+        ):
+            raise AccountError("invalid_credentials", "The current password is wrong")
+    user.password_hash = generate_password_hash(new_password)
+    db.session.commit()
+    metrics.password_changes_total.labels(kind=kind).inc()
+    return kind
+
+
+def set_timezone(user: User, name: str) -> None:
+    """Set where a user's listening year starts and ends. Raises AccountError for a name
+    that isn't an IANA timezone. Reports already built keep the zone they were cut in."""
+    if not timezones.is_valid(name):
+        raise AccountError("invalid_timezone", "That isn't a timezone name, like Europe/London")
+    user.timezone = timezones.resolve(name).key
+    db.session.commit()
 
 
 # --- UI bearer tokens ----------------------------------------------------------
@@ -93,6 +130,16 @@ def resolve_ui_token(raw: str) -> User | None:
 
 def revoke_ui_token(raw: str) -> None:
     db.session.execute(db.delete(UiToken).filter_by(token_hash=_sha256(raw)))
+    db.session.commit()
+
+
+def revoke_other_ui_tokens(user: User, keep_raw: str) -> None:
+    """Sign a user out everywhere except the session holding `keep_raw`."""
+    db.session.execute(
+        db.delete(UiToken).where(
+            UiToken.user_id == user.id, UiToken.token_hash != _sha256(keep_raw)
+        )
+    )
     db.session.commit()
 
 

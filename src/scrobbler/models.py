@@ -11,6 +11,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from scrobbler.extensions import db
@@ -26,19 +27,58 @@ class User(db.Model):
     id: Mapped[int] = mapped_column(primary_key=True)
     username: Mapped[str] = mapped_column(String(64))
     email: Mapped[str] = mapped_column(String(255))
-    password_hash: Mapped[str] = mapped_column(String(255))
+    # None for accounts created through OIDC that haven't set a password.
+    password_hash: Mapped[str | None] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     # The profile image: none, upload or gravatar. Any image's bytes sit on disk (see
     # services/avatars.py); these columns just say whether there is one, and what it is.
     avatar_source: Mapped[str] = mapped_column(String(16), default="none", server_default="none")
     avatar_content_type: Mapped[str | None] = mapped_column(String(32))
     avatar_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # IANA zone name; decides where a "year" starts and ends for the Year Unwrapped report.
+    timezone: Mapped[str] = mapped_column(String(64), default="UTC", server_default="UTC")
 
     __table_args__ = (Index("uq_users_username_lower", func.lower(username), unique=True),)
 
     @property
     def has_avatar(self) -> bool:
         return self.avatar_source != "none"
+
+    @property
+    def has_password(self) -> bool:
+        return self.password_hash is not None
+
+
+class UserIdentity(db.Model):
+    """An external (OIDC) identity linked to a user: the provider's issuer and subject."""
+
+    __tablename__ = "user_identities"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    issuer: Mapped[str] = mapped_column(String(255))
+    subject: Mapped[str] = mapped_column(String(255))
+    email: Mapped[str | None] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    user: Mapped[User] = relationship()
+
+    __table_args__ = (UniqueConstraint("issuer", "subject", name="uq_user_identities_subject"),)
+
+
+class OidcLoginCode(db.Model):
+    """One-time code handed to the UI after an OIDC callback, exchanged for a UI token.
+    Only the sha256 of the code is stored."""
+
+    __tablename__ = "oidc_login_codes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    code_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    user: Mapped[User] = relationship()
 
 
 class ApiApp(db.Model):
@@ -229,3 +269,28 @@ class UserAlbumArt(db.Model):
             unique=True,
         ),
     )
+
+
+class YearReport(db.Model):
+    """A snapshot of one user's listening for one calendar year ("Year Unwrapped").
+
+    Built once the year has closed (in the user's timezone) and then left alone, so later
+    imports or edits don't shift the numbers. Sharing publishes it behind an unguessable
+    token; only the sha256 of the token is stored, so it can be shown to the owner once.
+    """
+
+    __tablename__ = "year_reports"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    year: Mapped[int] = mapped_column(Integer)
+    # The zone the year was cut in, kept so a later change of users.timezone can't alter it.
+    timezone: Mapped[str] = mapped_column(String(64))
+    payload: Mapped[dict] = mapped_column(JSONB)
+    generated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    share_token_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
+    shared_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    user: Mapped[User] = relationship()
+
+    __table_args__ = (UniqueConstraint("user_id", "year", name="uq_year_reports_user_year"),)

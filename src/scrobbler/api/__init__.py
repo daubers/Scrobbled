@@ -55,13 +55,16 @@ def init_app(app: Flask) -> None:
         avatar,
         health,
         imports,
+        oidc,
         sessions,
         stats,
         tokens,
         tracks,
+        year,
     )
 
     api.register_blueprint(auth.blp, url_prefix="/api/v1/auth")
+    api.register_blueprint(oidc.blp, url_prefix="/api/v1/auth/oidc")
     api.register_blueprint(apps.blp, url_prefix="/api/v1/apps")
     api.register_blueprint(sessions.blp, url_prefix="/api/v1/sessions")
     api.register_blueprint(tokens.blp, url_prefix="/api/v1/tokens")
@@ -70,6 +73,8 @@ def init_app(app: Flask) -> None:
     api.register_blueprint(imports.blp, url_prefix="/api/v1/imports")
     api.register_blueprint(art.blp, url_prefix="/api/v1/art")
     api.register_blueprint(avatar.blp, url_prefix="/api/v1/me/avatar")
+    api.register_blueprint(year.blp, url_prefix="/api/v1/me/year")
+    api.register_blueprint(year.public_blp, url_prefix="/api/v1/public/year")
     api.register_blueprint(health.blp)
 
     from scrobbler.openapi import lastfm

@@ -144,6 +144,14 @@ groups:
           summary: Most album art uploads are being rejected
           description: Check the Album Art dashboard for the reason (too_large suggests ART_UPLOAD_MAX_BYTES or a proxy limit; bad_type a client sending the wrong format).
 
+      - alert: YearReportErrors
+        expr: sum(increase(scrobbler_year_reports_generated_total{result="error"}[1h])) > 0
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: Building Year Unwrapped reports is failing
+          description: The worker logs the user and the error, and tries again every poll during the month after New Year. Reports can be built by hand with flask year-report generate.
+
       - alert: PostgresDown
         expr: pg_up == 0
         for: 2m

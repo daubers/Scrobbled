@@ -86,6 +86,9 @@ class Config:
 
     IMPORT_MAX_BYTES = int(os.environ.get("IMPORT_MAX_BYTES", str(200 * 1024 * 1024)))
     MAX_CONTENT_LENGTH = IMPORT_MAX_BYTES + 1024 * 1024  # uploads are the largest requests
+    # How often the worker looks for a Year Unwrapped report that has come due. It only does
+    # any work in the weeks around New Year, so this is cheap the rest of the time.
+    YEAR_REPORT_POLL_SECONDS = float(os.environ.get("YEAR_REPORT_POLL_SECONDS", "900"))
     # IMPORT_WORKER_METRICS_PORT is the pre-0.3 name, still honoured.
     WORKER_METRICS_PORT = int(
         os.environ.get("WORKER_METRICS_PORT", os.environ.get("IMPORT_WORKER_METRICS_PORT", "9101"))
@@ -112,5 +115,7 @@ class TestConfig(Config):
     # environment; tests that need them turn them on, or override them, explicitly.
     LASTFM_API_KEY = ""
     FEDERATION_ENABLED = "0"
+    OIDC_ENABLED = "0"
+    API_BASE_URL = ""
     UI_BASE_URL = "http://localhost:8080"
     CORS_ORIGINS = ["http://localhost:8080"]

@@ -1,6 +1,7 @@
 """Listening statistics, shared by the Last.fm user.* methods and /api/v1/me."""
 
 import math
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 
@@ -242,6 +243,155 @@ def top_tracks_between(
         TopItem(i + 1, name, count, artist=artist, duration=duration)
         for i, (name, artist, duration, count) in enumerate(rows)
     ]
+
+
+def top_albums_between(
+    user: User, start: datetime, end: datetime, limit: int = 10
+) -> list[TopItem]:
+    """Top albums in [start, end), unpaginated. Plays without an album are ignored."""
+    album_artist = func.coalesce(Scrobble.album_artist, Scrobble.artist)
+    keys = (func.lower(Scrobble.album), func.lower(album_artist))
+    plays = func.count().label("plays")
+    query = (
+        select(_display(Scrobble.album), _display(album_artist), plays)
+        .where(*_between(user, start, end), Scrobble.album.is_not(None))
+        .group_by(*keys)
+        .order_by(plays.desc(), *keys)
+        .limit(limit)
+    )
+    rows = db.session.execute(query).all()
+    return [
+        TopItem(i + 1, name, count, artist=artist) for i, (name, artist, count) in enumerate(rows)
+    ]
+
+
+def distinct_counts_between(user: User, start: datetime, end: datetime) -> dict[str, int]:
+    """How many different artists and tracks were played in [start, end)."""
+    artist = func.lower(Scrobble.artist)
+    row = db.session.execute(
+        select(
+            func.count(func.distinct(artist)),
+            func.count(func.distinct(artist + "\x1f" + func.lower(Scrobble.track))),
+        ).where(*_between(user, start, end))
+    ).one()
+    return {"artists": row[0], "tracks": row[1]}
+
+
+def listening_time_between(user: User, start: datetime, end: datetime) -> dict[str, int]:
+    """Seconds of music in [start, end), from the plays that recorded a duration.
+
+    Durations are often missing, so this is a lower bound: `timed_plays` says how many
+    plays contributed, for the caller to compare with the total.
+    """
+    row = db.session.execute(
+        select(
+            func.coalesce(func.sum(Scrobble.duration), 0),
+            func.count(Scrobble.duration),
+        ).where(*_between(user, start, end))
+    ).one()
+    return {"seconds": int(row[0]), "timed_plays": row[1]}
+
+
+def _local(tz: str):
+    """played_at as a naive timestamp on the wall clock of `tz` (an IANA name)."""
+    return func.timezone(tz, Scrobble.played_at)
+
+
+def plays_per_day_between(
+    user: User, start: datetime, end: datetime, tz: str = "UTC"
+) -> dict[date, int]:
+    """Plays per calendar day (as the clock reads in `tz`) in [start, end); days with no
+    plays are absent."""
+    day = func.date(_local(tz)).label("day")
+    query = select(day, func.count()).where(*_between(user, start, end)).group_by(day)
+    return {row[0]: row[1] for row in db.session.execute(query)}
+
+
+def busiest_day(per_day: dict[date, int]) -> tuple[date, int] | None:
+    """The day with the most plays (the earliest on a tie), or None if there are none."""
+    if not per_day:
+        return None
+    day = min(per_day, key=lambda d: (-per_day[d], d))
+    return day, per_day[day]
+
+
+def longest_streak(days: Iterable[date]) -> tuple[int, date, date] | None:
+    """The longest run of consecutive days: (length, first day, last day). The earliest
+    run wins a tie. None if there are no days."""
+    ordered = sorted(set(days))
+    if not ordered:
+        return None
+    best = (1, ordered[0], ordered[0])
+    run_start = prev = ordered[0]
+    for day in ordered[1:]:
+        if day - prev != timedelta(days=1):
+            run_start = day
+        prev = day
+        length = (day - run_start).days + 1
+        if length > best[0]:
+            best = (length, run_start, day)
+    return best
+
+
+def hour_histogram_between(
+    user: User, start: datetime, end: datetime, tz: str = "UTC"
+) -> list[int]:
+    """Plays by hour of the day (0-23, on the clock in `tz`) in [start, end)."""
+    hour = func.extract("hour", _local(tz)).label("hour")
+    rows = db.session.execute(
+        select(hour, func.count()).where(*_between(user, start, end)).group_by(hour)
+    )
+    counts = [0] * 24
+    for h, n in rows:
+        counts[int(h)] = n
+    return counts
+
+
+def weekday_histogram_between(
+    user: User, start: datetime, end: datetime, tz: str = "UTC"
+) -> list[int]:
+    """Plays by day of the week (Monday=0 .. Sunday=6, on the clock in `tz`) in
+    [start, end)."""
+    weekday = func.extract("isodow", _local(tz)).label("weekday")
+    rows = db.session.execute(
+        select(weekday, func.count()).where(*_between(user, start, end)).group_by(weekday)
+    )
+    counts = [0] * 7
+    for d, n in rows:
+        counts[int(d) - 1] = n
+    return counts
+
+
+def new_artists_between(user: User, start: datetime, end: datetime) -> int:
+    """Artists whose first-ever play (across all history) falls in [start, end)."""
+    first = func.min(Scrobble.played_at)
+    firsts = (
+        select(first.label("first"))
+        .where(Scrobble.user_id == user.id)
+        .group_by(func.lower(Scrobble.artist))
+        .having(first >= start, first < end)
+        .subquery()
+    )
+    return db.session.scalar(select(func.count()).select_from(firsts)) or 0
+
+
+def first_and_last_play_between(
+    user: User, start: datetime, end: datetime
+) -> tuple[Scrobble, Scrobble] | None:
+    """The first and the last play in [start, end), or None if there were none."""
+    conditions = _between(user, start, end)
+    first = db.session.scalar(
+        select(Scrobble).where(*conditions).order_by(Scrobble.played_at, Scrobble.id).limit(1)
+    )
+    if first is None:
+        return None
+    last = db.session.scalar(
+        select(Scrobble)
+        .where(*conditions)
+        .order_by(Scrobble.played_at.desc(), Scrobble.id.desc())
+        .limit(1)
+    )
+    return first, last
 
 
 @dataclass

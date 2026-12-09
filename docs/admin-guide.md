@@ -66,6 +66,7 @@ read **Putting it behind TLS** below — the quick start above serves plain HTTP
 | `AVATAR_GRAVATAR_ENABLED` | api | off | Lets users use their Gravatar as their profile image. The api then calls gravatar.com (outbound HTTPS needed), sending it a SHA-256 hash of the user's email address; browsers never contact Gravatar |
 | `ART_UPLOAD_MAX_BYTES` | api | 5 MB | Largest image a user may upload as their own album art. A reverse proxy in front of the api needs a body limit at least this large |
 | `IMPORT_MAX_BYTES` | api | 200 MB | Largest export file accepted |
+| `YEAR_REPORT_POLL_SECONDS` | worker | `900` | How often the worker looks for a Year Unwrapped report that has come due. Each user's report for the year just ended is built after their own 1 January (their account timezone, UTC by default) and only in the following 31 days, so the poll does nothing the rest of the year. Older years are built by hand with `flask year-report generate` |
 | `WORKER_METRICS_PORT` | worker | `9101` | The worker's Prometheus metrics port |
 | `API_BASE_URL` | ui image | `http://localhost:5050` | Where the browser reaches the API — written into `config.js` and the CSP |
 
@@ -108,6 +109,28 @@ activities and processes incoming ones.
 
 Once it's on, tell your users: they still need to opt in themselves under **Sharing** in
 the web UI — see the [user guide](user-guide.md#sharing-on-the-fediverse).
+
+### Year Unwrapped
+
+Each user gets a report of their listening for the year just ended. The `worker` service
+builds it automatically: a user's report for year *N* is built after 1 January *N+1* in
+their own timezone (**Account**; UTC until they set one), and only during the following 31
+days, so a worker that was down over New Year catches up but nothing is quietly back-filled
+for old years. Reports are stored once built, so later imports don't change them.
+
+To build reports yourself — an older year, a failed one, or a preview of a year that isn't
+over — run the command in the `api` container:
+
+```sh
+docker compose exec api flask --app scrobbler year-report generate --user alice --year 2025
+docker compose exec api flask --app scrobbler year-report generate --all --year 2025
+```
+
+An existing finished report is left alone unless you add `--force`, which rebuilds it and
+keeps any share link. A report for a year that hasn't ended only covers the year so far; it
+is marked as a preview and the worker rebuilds it on its own once the year closes.
+`YEAR_REPORT_POLL_SECONDS` sets how often the worker looks, and failures raise the
+`YearReportErrors` alert.
 
 ## Putting it behind TLS
 

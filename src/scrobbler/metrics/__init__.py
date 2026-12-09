@@ -96,6 +96,23 @@ registrations_total = Counter(
     "scrobbler_registrations_total",
     "User registrations",
 )
+oidc_logins_total = Counter(
+    "scrobbler_oidc_logins_total",
+    "Single sign-on login attempts that reached the callback, by outcome",
+    [
+        "result"
+    ],  # success, cancelled, state_invalid, token_invalid, idp_error, provisioning_disabled
+)
+oidc_links_total = Counter(
+    "scrobbler_oidc_links_total",
+    "Connecting or disconnecting a single sign-on account, by outcome",
+    ["result"],  # success, unlinked, already_linked, already_connected, state_invalid, ...
+)
+password_changes_total = Counter(
+    "scrobbler_password_changes_total",
+    "Passwords set (no previous password) or changed",
+    ["kind"],
+)
 
 # History imports (counted by the import worker)
 imports_total = Counter(
@@ -120,6 +137,24 @@ worker_tasks_total = Counter(
     "scrobbler_worker_tasks_total",
     "Worker task runs that did work (queue tasks) or ran (periodic tasks), and failures",
     ["task", "outcome"],
+)
+
+# Year Unwrapped reports
+year_reports_generated_total = Counter(
+    "scrobbler_year_reports_generated_total",
+    "Year reports built by the worker or the CLI: generated, regenerated (forced), error",
+    ["result"],
+)
+year_report_views_total = Counter(
+    "scrobbler_year_report_views_total",
+    "Year report fetches: owner, public (through a share link), not_found (a bad or "
+    "revoked link, or no report for that year)",
+    ["kind"],
+)
+year_report_shares_total = Counter(
+    "scrobbler_year_report_shares_total",
+    "Share links switched on or revoked",
+    ["action"],
 )
 
 # Album art (endpoint + background resolver)

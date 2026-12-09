@@ -3,7 +3,7 @@ validation and the generated OpenAPI document."""
 
 from flask import current_app
 from flask_smorest.fields import Upload
-from marshmallow import Schema, ValidationError, fields, validate, validates_schema
+from marshmallow import EXCLUDE, Schema, ValidationError, fields, validate, validates_schema
 
 
 class ErrorDetailSchema(Schema):
@@ -24,6 +24,10 @@ class UserSchema(Schema):
     has_avatar = fields.Boolean(
         dump_only=True, metadata={"description": "Whether you have a profile image"}
     )
+    has_password = fields.Boolean(
+        dump_only=True,
+        metadata={"description": "Whether you have a password (accounts made via SSO may not)"},
+    )
     avatar_source = fields.String(
         dump_only=True,
         validate=validate.OneOf(["none", "upload", "gravatar"]),
@@ -32,6 +36,20 @@ class UserSchema(Schema):
     avatar_updated_at = fields.DateTime(
         dump_only=True, allow_none=True, metadata={"description": "When it last changed"}
     )
+    timezone = fields.String(
+        dump_only=True,
+        metadata={
+            "example": "Europe/London",
+            "description": "IANA timezone that decides where your listening year starts and ends",
+        },
+    )
+    oidc_linked = fields.Method(
+        "_oidc_linked",
+        metadata={
+            "type": "boolean",
+            "description": "Whether a single sign-on account is connected to yours",
+        },
+    )
     gravatar_enabled = fields.Method(
         "_gravatar_enabled",
         metadata={"type": "boolean", "description": "Whether this server offers Gravatar"},
@@ -39,6 +57,11 @@ class UserSchema(Schema):
 
     def _gravatar_enabled(self, _user) -> bool:
         return bool(current_app.config["AVATAR_GRAVATAR_ENABLED"])
+
+    def _oidc_linked(self, user) -> bool:
+        from scrobbler.oidc import service
+
+        return service.get_identity(user) is not None
 
 
 class RegisterSchema(Schema):
@@ -50,6 +73,61 @@ class RegisterSchema(Schema):
 class LoginSchema(Schema):
     username = fields.String(required=True)
     password = fields.String(required=True, load_only=True)
+
+
+class PasswordSchema(Schema):
+    new_password = fields.String(
+        required=True, load_only=True, validate=validate.Length(min=8, max=255)
+    )
+    current_password = fields.String(
+        load_only=True,
+        metadata={"description": "Required if you already have a password"},
+    )
+
+
+class OidcProvidersSchema(Schema):
+    enabled = fields.Boolean(required=True, metadata={"description": "Whether SSO is offered"})
+    label = fields.String(
+        required=True,
+        metadata={"description": "Name for the sign-in button; empty when not enabled"},
+    )
+
+
+class OidcLoginQuerySchema(Schema):
+    next = fields.String(
+        metadata={"description": "UI page to land on afterwards, e.g. `stats.html`"}
+    )
+    link_ticket = fields.String(
+        metadata={"description": "From `POST /auth/oidc/link`; connects instead of signing in"}
+    )
+
+
+class OidcCallbackQuerySchema(Schema):
+    class Meta:
+        unknown = EXCLUDE  # providers add parameters of their own (iss, session_state, ...)
+
+    code = fields.String(metadata={"description": "Authorization code"})
+    state = fields.String()
+    error = fields.String(metadata={"description": "Set by the provider if sign-in failed"})
+    error_description = fields.String()
+
+
+class OidcExchangeSchema(Schema):
+    code = fields.String(
+        required=True,
+        load_only=True,
+        metadata={"description": "The one-time `code` the UI was sent back with"},
+    )
+
+
+class OidcLinkStartSchema(Schema):
+    url = fields.String(
+        required=True,
+        metadata={
+            "description": "Path on this API (add the API's origin) to send the browser to",
+            "example": "/api/v1/auth/oidc/login?link_ticket=...",
+        },
+    )
 
 
 class TokenSchema(Schema):
@@ -323,3 +401,111 @@ class LastfmImportSchema(Schema):
     username = fields.String(
         required=True, validate=validate.Length(min=1, max=64), metadata={"example": "rj"}
     )
+
+
+class TimezoneSchema(Schema):
+    timezone = fields.String(
+        required=True,
+        validate=validate.Length(min=1, max=64),
+        metadata={"example": "Europe/London", "description": "An IANA timezone name"},
+    )
+
+
+class YearListSchema(Schema):
+    years = fields.List(
+        fields.Integer(), metadata={"description": "Years you have a report for, newest first"}
+    )
+
+
+class YearTopItemSchema(Schema):
+    rank = fields.Integer()
+    name = fields.String()
+    artist = fields.String(required=False, metadata={"description": "Albums and tracks only"})
+    plays = fields.Integer()
+
+
+class YearListeningSchema(Schema):
+    seconds = fields.Integer(
+        metadata={
+            "description": "Seconds of music from the plays that recorded a length. Lengths "
+            "are often missing, so this is a lower bound"
+        }
+    )
+    timed_plays = fields.Integer(metadata={"description": "How many plays had a length"})
+
+
+class YearBusiestDaySchema(Schema):
+    date = fields.String(metadata={"format": "date"})
+    plays = fields.Integer()
+
+
+class YearStreakSchema(Schema):
+    days = fields.Integer()
+    start = fields.String(metadata={"format": "date"})
+    end = fields.String(metadata={"format": "date"})
+
+
+class YearPlaySchema(Schema):
+    artist = fields.String()
+    track = fields.String()
+    album = fields.String(allow_none=True)
+    played_at = fields.String(metadata={"format": "date-time"})
+
+
+class YearStatsSchema(Schema):
+    """The numbers of a year in music."""
+
+    year = fields.Integer(metadata={"example": 2025})
+    plays = fields.Integer(metadata={"description": "Scrobbles in the year"})
+    artists = fields.Integer(metadata={"description": "Different artists played"})
+    tracks = fields.Integer(metadata={"description": "Different tracks played"})
+    new_artists = fields.Integer(
+        metadata={"description": "Artists whose first-ever play was this year"}
+    )
+    listening = fields.Nested(YearListeningSchema)
+    active_days = fields.Integer(metadata={"description": "Days with at least one play"})
+    busiest_day = fields.Nested(YearBusiestDaySchema, allow_none=True)
+    longest_streak = fields.Nested(
+        YearStreakSchema,
+        allow_none=True,
+        metadata={"description": "Longest run of days in a row with a play"},
+    )
+    top_artists = fields.List(fields.Nested(YearTopItemSchema))
+    top_albums = fields.List(fields.Nested(YearTopItemSchema))
+    top_tracks = fields.List(fields.Nested(YearTopItemSchema))
+    by_hour = fields.List(
+        fields.Integer(), metadata={"description": "Plays for each hour of the day, 0 to 23"}
+    )
+    by_weekday = fields.List(
+        fields.Integer(), metadata={"description": "Plays for each day of the week, Monday first"}
+    )
+    first_play = fields.Nested(YearPlaySchema)
+    last_play = fields.Nested(YearPlaySchema)
+
+
+class YearReportSchema(YearStatsSchema):
+    timezone = fields.String(
+        metadata={"description": "The timezone the year was cut in", "example": "Europe/London"}
+    )
+    start = fields.String(
+        metadata={"format": "date-time", "description": "When the year began (UTC)"}
+    )
+    end = fields.String(
+        metadata={"format": "date-time", "description": "When the year ended (UTC, exclusive)"}
+    )
+    generated_at = fields.DateTime()
+    shared = fields.Boolean(metadata={"description": "Whether a public link is switched on"})
+
+
+class SharedYearSchema(YearStatsSchema):
+    """What a public link shows: the numbers, and nothing about whose they are."""
+
+
+class YearShareSchema(Schema):
+    token = fields.String(
+        metadata={
+            "description": "Secret for the public link. It is shown only once: sharing again "
+            "issues a new one and the old link stops working"
+        }
+    )
+    shared_at = fields.DateTime()

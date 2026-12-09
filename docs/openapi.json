@@ -141,6 +141,71 @@
         ]
       }
     },
+    "/api/v1/auth/password": {
+      "put": {
+        "responses": {
+          "422": {
+            "$ref": "#/components/responses/UNPROCESSABLE_CONTENT"
+          },
+          "403": {
+            "description": "Wrong current password",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Password too short",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Password"
+              }
+            }
+          }
+        },
+        "summary": "Set or change your password",
+        "description": "Accounts created through single sign-on have no password until one is set here, which\nLast.fm clients need to log in. If you already have a password, the current one is\nrequired. Other signed-in sessions are signed out.",
+        "tags": [
+          "Auth"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
     "/api/v1/auth/me": {
       "get": {
         "responses": {
@@ -171,6 +236,380 @@
         "summary": "Current user",
         "tags": [
           "Auth"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/timezone": {
+      "put": {
+        "responses": {
+          "422": {
+            "$ref": "#/components/responses/UNPROCESSABLE_CONTENT"
+          },
+          "400": {
+            "description": "Not a timezone name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Timezone"
+              }
+            }
+          }
+        },
+        "summary": "Set your timezone",
+        "description": "Decides where your listening year starts and ends, for your Year Unwrapped report. Give\nan IANA name such as `Europe/London`. Reports already built keep the timezone they were\nbuilt in.",
+        "tags": [
+          "Auth"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/oidc/providers": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OidcProviders"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "Is single sign-on offered?",
+        "description": "The login page uses this to decide whether to show a sign-in button.",
+        "tags": [
+          "OIDC"
+        ]
+      }
+    },
+    "/api/v1/auth/oidc/login": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "next",
+            "description": "UI page to land on afterwards, e.g. `stats.html`",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "link_ticket",
+            "description": "From `POST /auth/oidc/link`; connects instead of signing in",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "422": {
+            "$ref": "#/components/responses/UNPROCESSABLE_CONTENT"
+          },
+          "404": {
+            "description": "Single sign-on isn't enabled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "302": {
+            "description": "To the provider's sign-in page",
+            "headers": {
+              "Location": {
+                "description": "Where to go next",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "Start signing in",
+        "description": "Send the browser here. It is redirected to the provider and, afterwards, to\n`callback`. With a `link_ticket` (from `POST /auth/oidc/link`) it connects the\nprovider to that user's account instead of signing in.",
+        "tags": [
+          "OIDC"
+        ]
+      }
+    },
+    "/api/v1/auth/oidc/callback": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "code",
+            "description": "Authorization code",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "error",
+            "description": "Set by the provider if sign-in failed",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "error_description",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "422": {
+            "$ref": "#/components/responses/UNPROCESSABLE_CONTENT"
+          },
+          "404": {
+            "description": "Single sign-on isn't enabled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "302": {
+            "description": "To the UI. Signing in: `login.html?code=...` on success, or `login.html?error=...`. Connecting: `account.html?oidc=linked` or `account.html?oidc_error=...`. Errors are one of `cancelled`, `state_invalid`, `token_invalid`, `idp_error`, `provisioning_disabled`, `already_linked` or `already_connected`.",
+            "headers": {
+              "Location": {
+                "description": "Where to go next",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "Where the provider sends the browser back to",
+        "description": "Register this URL as the redirect URI at the provider. It checks the sign-in state,\nexchanges the code, verifies the ID token and then either signs the user in (handing\nthe UI a one-time code to swap for a bearer token) or connects the provider to the\naccount that asked to.",
+        "tags": [
+          "OIDC"
+        ]
+      }
+    },
+    "/api/v1/auth/oidc/exchange": {
+      "post": {
+        "responses": {
+          "422": {
+            "$ref": "#/components/responses/UNPROCESSABLE_CONTENT"
+          },
+          "404": {
+            "description": "Single sign-on isn't enabled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown, already used or expired code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Token"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OidcExchange"
+              }
+            }
+          }
+        },
+        "summary": "Swap a sign-in code for a bearer token",
+        "description": "The code comes from the redirect back to the UI. It works once and expires after a\nminute. The response is the same as `POST /auth/login`.",
+        "tags": [
+          "OIDC"
+        ]
+      }
+    },
+    "/api/v1/auth/oidc/link": {
+      "post": {
+        "responses": {
+          "409": {
+            "description": "A provider is already connected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Single sign-on isn't enabled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OidcLinkStart"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "Start connecting your account to the provider",
+        "description": "Returns a path on this API. Navigate the browser to it (the API's origin plus this\npath): it signs in at the provider and comes back to the account page. The path is\nvalid for a minute.",
+        "tags": [
+          "OIDC"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "responses": {
+          "409": {
+            "description": "You'd have no way left to sign in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "Disconnect your single sign-on account",
+        "description": "You must have a password to fall back on; set one first with `PUT /auth/password`.",
+        "tags": [
+          "OIDC"
         ],
         "security": [
           {
@@ -2140,6 +2579,248 @@
         ]
       }
     },
+    "/api/v1/me/year": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YearList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "Years you have a report for",
+        "tags": [
+          "Year Unwrapped"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/me/year/{year}": {
+      "get": {
+        "responses": {
+          "404": {
+            "description": "No report for that year",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YearReport"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "Your report for a year",
+        "tags": [
+          "Year Unwrapped"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "year",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      ]
+    },
+    "/api/v1/me/year/{year}/share": {
+      "post": {
+        "responses": {
+          "404": {
+            "description": "No report for that year",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YearShare"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "Share a report through a public link",
+        "description": "Returns the secret for the link. It is shown only once; sharing again issues a new\nsecret, and the old link stops working.",
+        "tags": [
+          "Year Unwrapped"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "year",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      ],
+      "delete": {
+        "responses": {
+          "404": {
+            "description": "No report for that year",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "Stop sharing a report",
+        "description": "The public link stops working straight away.",
+        "tags": [
+          "Year Unwrapped"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/public/year/{token}": {
+      "get": {
+        "responses": {
+          "404": {
+            "description": "The link is wrong, or sharing was switched off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedYear"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "A shared year report",
+        "description": "Shows the numbers only: not whose they are.",
+        "tags": [
+          "Shared year"
+        ]
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "token",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      ]
+    },
     "/healthz": {
       "get": {
         "responses": {
@@ -4073,6 +4754,10 @@
       "description": "Web UI accounts and login"
     },
     {
+      "name": "OIDC",
+      "description": "Sign in through an OpenID Connect provider"
+    },
+    {
       "name": "Apps",
       "description": "API applications. Each has an API key and shared secret that a scrobbling client uses against the Last.fm-compatible `/2.0/` endpoint."
     },
@@ -4103,6 +4788,14 @@
     {
       "name": "Avatar",
       "description": "Your profile image: upload one, use your Gravatar (if this server allows it), or remove it."
+    },
+    {
+      "name": "Year Unwrapped",
+      "description": "A report of your listening for a calendar year, built for you on 1 January in your own timezone. It can be shared through a public link."
+    },
+    {
+      "name": "Shared year",
+      "description": "A year report someone has chosen to share. No sign-in needed: the link is the key."
     },
     {
       "name": "Health",
@@ -4245,6 +4938,11 @@
             "readOnly": true,
             "description": "Whether you have a profile image"
           },
+          "has_password": {
+            "type": "boolean",
+            "readOnly": true,
+            "description": "Whether you have a password (accounts made via SSO may not)"
+          },
           "avatar_source": {
             "type": "string",
             "enum": [
@@ -4263,6 +4961,17 @@
             "format": "date-time",
             "readOnly": true,
             "description": "When it last changed"
+          },
+          "timezone": {
+            "type": "string",
+            "readOnly": true,
+            "example": "Europe/London",
+            "description": "IANA timezone that decides where your listening year starts and ends"
+          },
+          "oidc_linked": {
+            "readOnly": true,
+            "type": "boolean",
+            "description": "Whether a single sign-on account is connected to yours"
           },
           "gravatar_enabled": {
             "readOnly": true,
@@ -4303,6 +5012,88 @@
         "required": [
           "password",
           "username"
+        ],
+        "additionalProperties": false
+      },
+      "Password": {
+        "type": "object",
+        "properties": {
+          "new_password": {
+            "type": "string",
+            "writeOnly": true,
+            "minLength": 8,
+            "maxLength": 255
+          },
+          "current_password": {
+            "type": "string",
+            "writeOnly": true,
+            "description": "Required if you already have a password"
+          }
+        },
+        "required": [
+          "new_password"
+        ],
+        "additionalProperties": false
+      },
+      "Timezone": {
+        "type": "object",
+        "properties": {
+          "timezone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "example": "Europe/London",
+            "description": "An IANA timezone name"
+          }
+        },
+        "required": [
+          "timezone"
+        ],
+        "additionalProperties": false
+      },
+      "OidcProviders": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether SSO is offered"
+          },
+          "label": {
+            "type": "string",
+            "description": "Name for the sign-in button; empty when not enabled"
+          }
+        },
+        "required": [
+          "enabled",
+          "label"
+        ],
+        "additionalProperties": false
+      },
+      "OidcExchange": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "writeOnly": true,
+            "description": "The one-time `code` the UI was sent back with"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "additionalProperties": false
+      },
+      "OidcLinkStart": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Path on this API (add the API's origin) to send the browser to",
+            "example": "/api/v1/auth/oidc/login?link_ticket=..."
+          }
+        },
+        "required": [
+          "url"
         ],
         "additionalProperties": false
       },
@@ -5003,6 +5794,325 @@
         "required": [
           "file"
         ],
+        "additionalProperties": false
+      },
+      "YearList": {
+        "type": "object",
+        "properties": {
+          "years": {
+            "type": "array",
+            "description": "Years you have a report for, newest first",
+            "items": {
+              "type": "integer"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "YearListening": {
+        "type": "object",
+        "properties": {
+          "seconds": {
+            "type": "integer",
+            "description": "Seconds of music from the plays that recorded a length. Lengths are often missing, so this is a lower bound"
+          },
+          "timed_plays": {
+            "type": "integer",
+            "description": "How many plays had a length"
+          }
+        },
+        "additionalProperties": false
+      },
+      "YearBusiestDay": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "plays": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": false
+      },
+      "YearStreak": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer"
+          },
+          "start": {
+            "type": "string",
+            "format": "date"
+          },
+          "end": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "additionalProperties": false
+      },
+      "YearTopItem": {
+        "type": "object",
+        "properties": {
+          "rank": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "artist": {
+            "type": "string",
+            "description": "Albums and tracks only"
+          },
+          "plays": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": false
+      },
+      "YearPlay": {
+        "type": "object",
+        "properties": {
+          "artist": {
+            "type": "string"
+          },
+          "track": {
+            "type": "string"
+          },
+          "album": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "played_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "YearReport": {
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "integer",
+            "example": 2025
+          },
+          "plays": {
+            "type": "integer",
+            "description": "Scrobbles in the year"
+          },
+          "artists": {
+            "type": "integer",
+            "description": "Different artists played"
+          },
+          "tracks": {
+            "type": "integer",
+            "description": "Different tracks played"
+          },
+          "new_artists": {
+            "type": "integer",
+            "description": "Artists whose first-ever play was this year"
+          },
+          "listening": {
+            "$ref": "#/components/schemas/YearListening"
+          },
+          "active_days": {
+            "type": "integer",
+            "description": "Days with at least one play"
+          },
+          "busiest_day": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/YearBusiestDay"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "longest_streak": {
+            "description": "Longest run of days in a row with a play",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/YearStreak"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "top_artists": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/YearTopItem"
+            }
+          },
+          "top_albums": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/YearTopItem"
+            }
+          },
+          "top_tracks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/YearTopItem"
+            }
+          },
+          "by_hour": {
+            "type": "array",
+            "description": "Plays for each hour of the day, 0 to 23",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "by_weekday": {
+            "type": "array",
+            "description": "Plays for each day of the week, Monday first",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "first_play": {
+            "$ref": "#/components/schemas/YearPlay"
+          },
+          "last_play": {
+            "$ref": "#/components/schemas/YearPlay"
+          },
+          "timezone": {
+            "type": "string",
+            "description": "The timezone the year was cut in",
+            "example": "Europe/London"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the year began (UTC)"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the year ended (UTC, exclusive)"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "shared": {
+            "type": "boolean",
+            "description": "Whether a public link is switched on"
+          }
+        },
+        "additionalProperties": false
+      },
+      "YearShare": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "Secret for the public link. It is shown only once: sharing again issues a new one and the old link stops working"
+          },
+          "shared_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SharedYear": {
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "integer",
+            "example": 2025
+          },
+          "plays": {
+            "type": "integer",
+            "description": "Scrobbles in the year"
+          },
+          "artists": {
+            "type": "integer",
+            "description": "Different artists played"
+          },
+          "tracks": {
+            "type": "integer",
+            "description": "Different tracks played"
+          },
+          "new_artists": {
+            "type": "integer",
+            "description": "Artists whose first-ever play was this year"
+          },
+          "listening": {
+            "$ref": "#/components/schemas/YearListening"
+          },
+          "active_days": {
+            "type": "integer",
+            "description": "Days with at least one play"
+          },
+          "busiest_day": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/YearBusiestDay"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "longest_streak": {
+            "description": "Longest run of days in a row with a play",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/YearStreak"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "top_artists": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/YearTopItem"
+            }
+          },
+          "top_albums": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/YearTopItem"
+            }
+          },
+          "top_tracks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/YearTopItem"
+            }
+          },
+          "by_hour": {
+            "type": "array",
+            "description": "Plays for each hour of the day, 0 to 23",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "by_weekday": {
+            "type": "array",
+            "description": "Plays for each day of the week, Monday first",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "first_play": {
+            "$ref": "#/components/schemas/YearPlay"
+          },
+          "last_play": {
+            "$ref": "#/components/schemas/YearPlay"
+          }
+        },
         "additionalProperties": false
       },
       "Health": {

@@ -8,6 +8,7 @@ const NAV = [
   ["index.html", "Overview"],
   ["history.html", "History"],
   ["art.html", "Album art"],
+  ["year.html", "Year"],
 ];
 
 // Account pages live in the menu under the user's name. "Sharing" joins them (after

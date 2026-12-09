@@ -1,7 +1,7 @@
 # User guide
 
 What Scrobbled does once you're signed in: connecting a player, importing your old
-history, and sharing your listening on the fediverse. If you're setting up or running an
+history, your year in music, and sharing your listening on the fediverse. If you're setting up or running an
 instance rather than using one, see the [admin guide](admin-guide.md) instead.
 
 ## Getting started
@@ -81,6 +81,30 @@ Your image is private by default. If your instance shares on the fediverse, **Sh
 has a **Share my profile image** switch that shows it on your public profile page and
 sends it to other servers as your picture. They keep their own copies, so a change or
 removal can take a while to show up everywhere.
+
+## Your year in music
+
+On 1 January, Scrobbled gathers up your listening for the year that just ended into a
+**Year Unwrapped** report, and **Year** in the top menu shows it. It has your totals
+(scrobbles, artists, tracks, new artists, days with music), your most played artists,
+albums and tracks, your busiest day and longest streak, and when in the day and week you
+listen. Each year's report stays as it was built, so importing more history later doesn't
+change it, and you can flip between years once you have more than one.
+
+"Hours" is a minimum: it's added up from the plays that recorded how long the track is, and
+many players don't send that. The page says how many plays it counted.
+
+**Your timezone decides where your year starts and ends**, so New Year arrives on your own
+clock. It starts as UTC; set yours under **Profile → Timezone**. A report you already have
+keeps the timezone it was built in. If the year isn't over yet you may see a *preview* (an
+admin can build one): it only covers the year so far, and the finished report replaces it
+after New Year.
+
+To show a report to someone, use **Make a public link** at the bottom of its page. Anyone
+with the link can see the numbers, but not your name, and search engines are asked to
+ignore it. The link is shown **only once**, so copy it then; **Make a new link** replaces
+it (the old one stops working), and **Stop sharing** switches it off straight away. Album
+covers aren't shown on the public page.
 
 ## Sharing on the fediverse
 
