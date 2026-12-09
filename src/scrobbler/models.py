@@ -11,6 +11,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from scrobbler.extensions import db
@@ -34,6 +35,8 @@ class User(db.Model):
     avatar_source: Mapped[str] = mapped_column(String(16), default="none", server_default="none")
     avatar_content_type: Mapped[str | None] = mapped_column(String(32))
     avatar_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # IANA zone name; decides where a "year" starts and ends for the Year Unwrapped report.
+    timezone: Mapped[str] = mapped_column(String(64), default="UTC", server_default="UTC")
 
     __table_args__ = (Index("uq_users_username_lower", func.lower(username), unique=True),)
 
@@ -266,3 +269,28 @@ class UserAlbumArt(db.Model):
             unique=True,
         ),
     )
+
+
+class YearReport(db.Model):
+    """A snapshot of one user's listening for one calendar year ("Year Unwrapped").
+
+    Built once the year has closed (in the user's timezone) and then left alone, so later
+    imports or edits don't shift the numbers. Sharing publishes it behind an unguessable
+    token; only the sha256 of the token is stored, so it can be shown to the owner once.
+    """
+
+    __tablename__ = "year_reports"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    year: Mapped[int] = mapped_column(Integer)
+    # The zone the year was cut in, kept so a later change of users.timezone can't alter it.
+    timezone: Mapped[str] = mapped_column(String(64))
+    payload: Mapped[dict] = mapped_column(JSONB)
+    generated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    share_token_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
+    shared_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    user: Mapped[User] = relationship()
+
+    __table_args__ = (UniqueConstraint("user_id", "year", name="uq_year_reports_user_year"),)
