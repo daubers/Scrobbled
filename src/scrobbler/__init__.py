@@ -49,13 +49,14 @@ def create_app(config_object=None):
         max_age=600,
     )
 
-    from scrobbler.cli import imports_cli, worker_command
+    from scrobbler.cli import imports_cli, worker_command, year_report_cli
     from scrobbler.services import art as art_service
     from scrobbler.services import imports as import_service
     from scrobbler.services import year_reports as year_report_service
 
     app.cli.add_command(worker_command)
     app.cli.add_command(imports_cli)
+    app.cli.add_command(year_report_cli)
     import_service.register_worker_tasks(app)
     art_service.register_worker_tasks(app)
     year_report_service.register_worker_tasks(app)

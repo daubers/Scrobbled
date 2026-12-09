@@ -144,16 +144,25 @@ def _streak(streak: tuple[int, date, date] | None) -> dict | None:
     return {"days": days, "start": first.isoformat(), "end": last.isoformat()}
 
 
+def is_preview(report: YearReport) -> bool:
+    """Whether a report was built before its year had closed, so it's only a part-year
+    snapshot. (Anything made after the year ended is final.)"""
+    _, end = year_window(report.year, timezones.resolve(report.timezone))
+    return report.generated_at < end
+
+
 def generate(user: User, year: int, force: bool = False) -> str:
     """Build and store one user's report for `year`. Returns a result:
 
     - generated: a new report was stored
-    - regenerated: `force` replaced the numbers of an existing one (its sharing is kept)
-    - exists: there is already one, and `force` wasn't given
+    - regenerated: an existing one was rebuilt, because `force` was given or because it was
+      only a preview (made before the year closed) and is now being finished. Its sharing
+      is kept
+    - exists: there is already a final report, and `force` wasn't given
     - empty: no plays that year, so there's nothing to report
     """
     existing = get_report(user, year)
-    if existing is not None and not force:
+    if existing is not None and not (force or is_preview(existing)):
         return "exists"
     payload = build_report(user, year)
     if payload is None:
@@ -164,17 +173,19 @@ def generate(user: User, year: int, force: bool = False) -> str:
         existing.timezone = payload["timezone"]
         existing.generated_at = utcnow()
         db.session.commit()
-        return "regenerated"
-
-    db.session.add(
-        YearReport(user_id=user.id, year=year, timezone=payload["timezone"], payload=payload)
-    )
-    try:
-        db.session.commit()
-    except IntegrityError:  # another pass stored it first; its report stands
-        db.session.rollback()
-        return "exists"
-    return "generated"
+        result = "regenerated"
+    else:
+        db.session.add(
+            YearReport(user_id=user.id, year=year, timezone=payload["timezone"], payload=payload)
+        )
+        try:
+            db.session.commit()
+        except IntegrityError:  # another pass stored it first; its report stands
+            db.session.rollback()
+            return "exists"
+        result = "generated"
+    metrics.year_reports_generated_total.labels(result=result).inc()
+    return result
 
 
 def check_user(user: User, now_utc: datetime) -> str:
@@ -193,14 +204,11 @@ def check_all(now_utc: datetime | None = None) -> None:
         return
     for user in db.session.scalars(db.select(User).order_by(User.id)).all():
         try:
-            result = check_user(user, now_utc)
+            check_user(user, now_utc)
         except Exception:
             log.exception("year report failed for user %s", user.id)
             db.session.rollback()
             metrics.year_reports_generated_total.labels(result="error").inc()
-        else:
-            if result in ("generated", "regenerated"):
-                metrics.year_reports_generated_total.labels(result=result).inc()
 
 
 def _sha256(value: str) -> str:

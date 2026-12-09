@@ -187,6 +187,59 @@ def test_generate_uses_the_users_timezone(user):
     assert year_reports.get_report(user, 2025).timezone == "Pacific/Auckland"
 
 
+# --- previews: a report built before its year closed -----------------------------------
+
+
+def test_a_report_built_before_the_year_closed_is_a_preview(listened):
+    year_reports.generate(listened, 2025)
+    report = year_reports.get_report(listened, 2025)
+    assert not year_reports.is_preview(report)  # built long after 2025 ended
+
+    report.generated_at = utc(2025, 12, 1)
+    db.session.commit()
+    assert year_reports.is_preview(report)
+
+
+def test_a_preview_is_rebuilt_without_force_and_then_left_alone(listened, metric_delta):
+    year_reports.generate(listened, 2025)
+    report = year_reports.get_report(listened, 2025)
+    token = year_reports.enable_share(report)
+    report.generated_at = utc(2025, 12, 1)
+    db.session.commit()
+    add(listened, "Late", "Import", utc(2025, 12, 20))
+    db.session.commit()
+
+    rebuilt = metric_delta("scrobbler_year_reports_generated_total", result="regenerated")
+    assert year_reports.generate(listened, 2025) == "regenerated"
+    report = year_reports.get_report(listened, 2025)
+    assert report.payload["plays"] == 6
+    assert not year_reports.is_preview(report)
+    assert year_reports.get_shared(token) is not None  # the link survives the rebuild
+    assert year_reports.generate(listened, 2025) == "exists"
+    assert rebuilt.delta == 1
+
+
+def test_the_worker_finishes_a_preview_at_new_year(listened):
+    year_reports.generate(listened, 2025)
+    report = year_reports.get_report(listened, 2025)
+    report.generated_at = utc(2025, 12, 1)
+    db.session.commit()
+    add(listened, "Late", "Import", utc(2025, 12, 20))
+    db.session.commit()
+
+    year_reports.check_all(utc(2026, 1, 1, 0, 5))
+    assert year_reports.get_report(listened, 2025).payload["plays"] == 6
+
+
+def test_generate_counts_what_it_builds(listened, metric_delta):
+    built = metric_delta("scrobbler_year_reports_generated_total", result="generated")
+    forced = metric_delta("scrobbler_year_reports_generated_total", result="regenerated")
+    year_reports.generate(listened, 2025)
+    year_reports.generate(listened, 2025)  # exists: not counted
+    year_reports.generate(listened, 2025, force=True)
+    assert (built.delta, forced.delta) == (1, 1)
+
+
 # --- the worker gate -------------------------------------------------------------------
 
 

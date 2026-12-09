@@ -110,6 +110,28 @@ activities and processes incoming ones.
 Once it's on, tell your users: they still need to opt in themselves under **Sharing** in
 the web UI — see the [user guide](user-guide.md#sharing-on-the-fediverse).
 
+### Year Unwrapped
+
+Each user gets a report of their listening for the year just ended. The `worker` service
+builds it automatically: a user's report for year *N* is built after 1 January *N+1* in
+their own timezone (**Account**; UTC until they set one), and only during the following 31
+days, so a worker that was down over New Year catches up but nothing is quietly back-filled
+for old years. Reports are stored once built, so later imports don't change them.
+
+To build reports yourself — an older year, a failed one, or a preview of a year that isn't
+over — run the command in the `api` container:
+
+```sh
+docker compose exec api flask --app scrobbler year-report generate --user alice --year 2025
+docker compose exec api flask --app scrobbler year-report generate --all --year 2025
+```
+
+An existing finished report is left alone unless you add `--force`, which rebuilds it and
+keeps any share link. A report for a year that hasn't ended only covers the year so far; it
+is marked as a preview and the worker rebuilds it on its own once the year closes.
+`YEAR_REPORT_POLL_SECONDS` sets how often the worker looks, and failures raise the
+`YearReportErrors` alert.
+
 ## Putting it behind TLS
 
 Scrobbled itself only speaks plain HTTP; something in front of it needs to terminate
