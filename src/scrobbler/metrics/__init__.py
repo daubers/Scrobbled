@@ -139,6 +139,13 @@ worker_tasks_total = Counter(
     ["task", "outcome"],
 )
 
+# Year Unwrapped reports
+year_reports_generated_total = Counter(
+    "scrobbler_year_reports_generated_total",
+    "Year reports built by the worker or the CLI: generated, regenerated (forced), error",
+    ["result"],
+)
+
 # Album art (endpoint + background resolver)
 art_requests_total = Counter(
     "scrobbler_art_requests_total",
