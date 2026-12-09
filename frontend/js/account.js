@@ -13,6 +13,7 @@ const SOURCES = {
 };
 
 const passwordRoot = document.getElementById("password-panel");
+const timezoneRoot = document.getElementById("timezone-panel");
 const ssoSection = document.getElementById("sso-section");
 const ssoRoot = document.getElementById("sso-panel");
 
@@ -29,6 +30,7 @@ let user = await signedInPage("account.html");
 let sso = await api("/auth/oidc/providers", { auth: false }).catch(() => ({ enabled: false, label: "" }));
 render();
 renderPassword();
+renderTimezone();
 renderSso();
 reportRedirect();
 
@@ -99,6 +101,55 @@ function renderPassword() {
         ),
     form,
   );
+}
+
+// The timezone decides where your Year Unwrapped starts and ends: New Year on your clock.
+function renderTimezone() {
+  const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const known = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [];
+  const zones = known.includes("UTC") ? known : ["UTC", ...known];
+  const input = h("input", {
+    id: "timezone",
+    name: "timezone",
+    type: "text",
+    list: "timezone-list",
+    value: user.timezone,
+    autocomplete: "off",
+    spellcheck: "false",
+    required: true,
+  });
+  const useBrowser = h("button", { type: "button", class: "button button-quiet" }, `Use my browser's (${browserZone})`);
+  useBrowser.addEventListener("click", () => {
+    input.value = browserZone;
+    input.focus();
+  });
+  const form = h(
+    "form",
+    { class: "stacked-form account-section", novalidate: true },
+    h(
+      "div",
+      { class: "field" },
+      h("label", { for: "timezone" }, "Timezone"),
+      input,
+      h("datalist", { id: "timezone-list" }, zones.map((zone) => h("option", { value: zone }))),
+      h("p", { class: "hint" }, "A name like Europe/London. Your Year Unwrapped runs from 1 January to 31 December on this clock. Reports already built keep the timezone they were built in."),
+    ),
+    h("div", { class: "button-row" }, h("button", { class: "button", type: "submit" }, "Save timezone"), browserZone ? useBrowser : null),
+  );
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const button = form.querySelector("button[type=submit]");
+    button.disabled = true;
+    try {
+      user = await api("/auth/timezone", { method: "PUT", body: { timezone: input.value.trim() } });
+      say(h("p", { class: "notice notice-ok" }, `Timezone saved: ${user.timezone}.`));
+      input.value = user.timezone;
+    } catch (error) {
+      say(errorBox(describeError(error)));
+    }
+    button.disabled = false;
+  });
+  replace(timezoneRoot, form);
 }
 
 function renderSso() {

@@ -1351,3 +1351,168 @@ input {
 .account-section {
   max-width: 28rem;
 }
+
+/* ---- Year Unwrapped ------------------------------------------------------- */
+.year-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  gap: 1.5rem 2rem;
+  align-items: center;
+  padding: 1.75rem;
+  margin: 1.5rem 0 3rem;
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+  color: var(--panel-text);
+  box-shadow: inset 0 1px 0 var(--panel-edge);
+}
+
+.year-hero-year {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(3.5rem, 12vw, 6rem);
+  line-height: 1;
+  color: var(--glow);
+  font-variant-numeric: tabular-nums;
+}
+
+.year-hero-caption {
+  margin: 0.5rem 0 0;
+  color: var(--slate);
+  font-size: var(--step--1);
+}
+
+.year-hero .readouts {
+  grid-area: auto; /* the overview panel's named area doesn't exist in this grid */
+  gap: 1.5rem 1rem;
+}
+
+.year-facts {
+  display: grid;
+  grid-template-columns: minmax(0, 12rem) minmax(0, 1fr);
+  gap: 0.6rem 1.5rem;
+  margin: 0;
+}
+
+.year-facts dt {
+  color: var(--ink-soft);
+}
+
+.year-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.rhythm {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 2.5rem 3rem;
+}
+
+.rhythm figure {
+  margin: 0;
+}
+
+.rhythm h3 {
+  margin-bottom: 1rem;
+}
+
+.rhythm figcaption {
+  margin-top: 0.75rem;
+  color: var(--ink-soft);
+}
+
+.bars {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 3px;
+  height: 9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bars li {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.bar-track {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+}
+
+.bar {
+  display: block;
+  width: 100%;
+  min-height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--slate);
+}
+
+.bar-peak {
+  background: var(--ink);
+}
+
+.bar-label {
+  height: 1.3rem;
+  padding-top: 0.2rem;
+  font-size: var(--step--1);
+  color: var(--ink-soft);
+  text-align: center;
+  white-space: nowrap;
+  overflow: visible;
+  font-variant-numeric: tabular-nums;
+}
+
+.year-share {
+  margin-top: 3rem;
+  padding: 1.5rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-panel);
+  background: var(--paper-raised);
+}
+
+.year-share h2 {
+  margin: 0 0 0.75rem;
+}
+
+.year-share p {
+  margin: 0 0 1rem;
+}
+
+.share-link {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.share-link input {
+  flex: 1 1 18rem;
+}
+
+.year-footnote {
+  margin-top: 3rem;
+  font-size: var(--step--1);
+}
+
+@media (max-width: 40rem) {
+  .year-hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .year-hero .readouts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .year-facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.1rem;
+  }
+
+  .year-facts dd {
+    margin-bottom: 0.75rem;
+  }
+}
