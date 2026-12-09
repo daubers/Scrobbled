@@ -145,6 +145,17 @@ year_reports_generated_total = Counter(
     "Year reports built by the worker or the CLI: generated, regenerated (forced), error",
     ["result"],
 )
+year_report_views_total = Counter(
+    "scrobbler_year_report_views_total",
+    "Year report fetches: owner, public (through a share link), not_found (a bad or "
+    "revoked link, or no report for that year)",
+    ["kind"],
+)
+year_report_shares_total = Counter(
+    "scrobbler_year_report_shares_total",
+    "Share links switched on or revoked",
+    ["action"],
+)
 
 # Album art (endpoint + background resolver)
 art_requests_total = Counter(

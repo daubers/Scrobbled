@@ -244,6 +244,68 @@
         ]
       }
     },
+    "/api/v1/auth/timezone": {
+      "put": {
+        "responses": {
+          "422": {
+            "$ref": "#/components/responses/UNPROCESSABLE_CONTENT"
+          },
+          "400": {
+            "description": "Not a timezone name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Timezone"
+              }
+            }
+          }
+        },
+        "summary": "Set your timezone",
+        "description": "Decides where your listening year starts and ends, for your Year Unwrapped report. Give\nan IANA name such as `Europe/London`. Reports already built keep the timezone they were\nbuilt in.",
+        "tags": [
+          "Auth"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
     "/api/v1/auth/oidc/providers": {
       "get": {
         "responses": {
@@ -2517,6 +2579,248 @@
         ]
       }
     },
+    "/api/v1/me/year": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YearList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "Years you have a report for",
+        "tags": [
+          "Year Unwrapped"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/me/year/{year}": {
+      "get": {
+        "responses": {
+          "404": {
+            "description": "No report for that year",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YearReport"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "Your report for a year",
+        "tags": [
+          "Year Unwrapped"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "year",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      ]
+    },
+    "/api/v1/me/year/{year}/share": {
+      "post": {
+        "responses": {
+          "404": {
+            "description": "No report for that year",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YearShare"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "Share a report through a public link",
+        "description": "Returns the secret for the link. It is shown only once; sharing again issues a new\nsecret, and the old link stops working.",
+        "tags": [
+          "Year Unwrapped"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "year",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      ],
+      "delete": {
+        "responses": {
+          "404": {
+            "description": "No report for that year",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "Stop sharing a report",
+        "description": "The public link stops working straight away.",
+        "tags": [
+          "Year Unwrapped"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/public/year/{token}": {
+      "get": {
+        "responses": {
+          "404": {
+            "description": "The link is wrong, or sharing was switched off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedYear"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "A shared year report",
+        "description": "Shows the numbers only: not whose they are.",
+        "tags": [
+          "Shared year"
+        ]
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "token",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      ]
+    },
     "/healthz": {
       "get": {
         "responses": {
@@ -4486,6 +4790,14 @@
       "description": "Your profile image: upload one, use your Gravatar (if this server allows it), or remove it."
     },
     {
+      "name": "Year Unwrapped",
+      "description": "A report of your listening for a calendar year, built for you on 1 January in your own timezone. It can be shared through a public link."
+    },
+    {
+      "name": "Shared year",
+      "description": "A year report someone has chosen to share. No sign-in needed: the link is the key."
+    },
+    {
       "name": "Health",
       "description": "Liveness for load balancers and containers"
     },
@@ -4650,6 +4962,12 @@
             "readOnly": true,
             "description": "When it last changed"
           },
+          "timezone": {
+            "type": "string",
+            "readOnly": true,
+            "example": "Europe/London",
+            "description": "IANA timezone that decides where your listening year starts and ends"
+          },
           "oidc_linked": {
             "readOnly": true,
             "type": "boolean",
@@ -4714,6 +5032,22 @@
         },
         "required": [
           "new_password"
+        ],
+        "additionalProperties": false
+      },
+      "Timezone": {
+        "type": "object",
+        "properties": {
+          "timezone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "example": "Europe/London",
+            "description": "An IANA timezone name"
+          }
+        },
+        "required": [
+          "timezone"
         ],
         "additionalProperties": false
       },
@@ -5460,6 +5794,325 @@
         "required": [
           "file"
         ],
+        "additionalProperties": false
+      },
+      "YearList": {
+        "type": "object",
+        "properties": {
+          "years": {
+            "type": "array",
+            "description": "Years you have a report for, newest first",
+            "items": {
+              "type": "integer"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "YearListening": {
+        "type": "object",
+        "properties": {
+          "seconds": {
+            "type": "integer",
+            "description": "Seconds of music from the plays that recorded a length. Lengths are often missing, so this is a lower bound"
+          },
+          "timed_plays": {
+            "type": "integer",
+            "description": "How many plays had a length"
+          }
+        },
+        "additionalProperties": false
+      },
+      "YearBusiestDay": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "plays": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": false
+      },
+      "YearStreak": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer"
+          },
+          "start": {
+            "type": "string",
+            "format": "date"
+          },
+          "end": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "additionalProperties": false
+      },
+      "YearTopItem": {
+        "type": "object",
+        "properties": {
+          "rank": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "artist": {
+            "type": "string",
+            "description": "Albums and tracks only"
+          },
+          "plays": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": false
+      },
+      "YearPlay": {
+        "type": "object",
+        "properties": {
+          "artist": {
+            "type": "string"
+          },
+          "track": {
+            "type": "string"
+          },
+          "album": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "played_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "YearReport": {
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "integer",
+            "example": 2025
+          },
+          "plays": {
+            "type": "integer",
+            "description": "Scrobbles in the year"
+          },
+          "artists": {
+            "type": "integer",
+            "description": "Different artists played"
+          },
+          "tracks": {
+            "type": "integer",
+            "description": "Different tracks played"
+          },
+          "new_artists": {
+            "type": "integer",
+            "description": "Artists whose first-ever play was this year"
+          },
+          "listening": {
+            "$ref": "#/components/schemas/YearListening"
+          },
+          "active_days": {
+            "type": "integer",
+            "description": "Days with at least one play"
+          },
+          "busiest_day": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/YearBusiestDay"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "longest_streak": {
+            "description": "Longest run of days in a row with a play",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/YearStreak"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "top_artists": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/YearTopItem"
+            }
+          },
+          "top_albums": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/YearTopItem"
+            }
+          },
+          "top_tracks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/YearTopItem"
+            }
+          },
+          "by_hour": {
+            "type": "array",
+            "description": "Plays for each hour of the day, 0 to 23",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "by_weekday": {
+            "type": "array",
+            "description": "Plays for each day of the week, Monday first",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "first_play": {
+            "$ref": "#/components/schemas/YearPlay"
+          },
+          "last_play": {
+            "$ref": "#/components/schemas/YearPlay"
+          },
+          "timezone": {
+            "type": "string",
+            "description": "The timezone the year was cut in",
+            "example": "Europe/London"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the year began (UTC)"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the year ended (UTC, exclusive)"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "shared": {
+            "type": "boolean",
+            "description": "Whether a public link is switched on"
+          }
+        },
+        "additionalProperties": false
+      },
+      "YearShare": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "Secret for the public link. It is shown only once: sharing again issues a new one and the old link stops working"
+          },
+          "shared_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SharedYear": {
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "integer",
+            "example": 2025
+          },
+          "plays": {
+            "type": "integer",
+            "description": "Scrobbles in the year"
+          },
+          "artists": {
+            "type": "integer",
+            "description": "Different artists played"
+          },
+          "tracks": {
+            "type": "integer",
+            "description": "Different tracks played"
+          },
+          "new_artists": {
+            "type": "integer",
+            "description": "Artists whose first-ever play was this year"
+          },
+          "listening": {
+            "$ref": "#/components/schemas/YearListening"
+          },
+          "active_days": {
+            "type": "integer",
+            "description": "Days with at least one play"
+          },
+          "busiest_day": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/YearBusiestDay"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "longest_streak": {
+            "description": "Longest run of days in a row with a play",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/YearStreak"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "top_artists": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/YearTopItem"
+            }
+          },
+          "top_albums": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/YearTopItem"
+            }
+          },
+          "top_tracks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/YearTopItem"
+            }
+          },
+          "by_hour": {
+            "type": "array",
+            "description": "Plays for each hour of the day, 0 to 23",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "by_weekday": {
+            "type": "array",
+            "description": "Plays for each day of the week, Monday first",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "first_play": {
+            "$ref": "#/components/schemas/YearPlay"
+          },
+          "last_play": {
+            "$ref": "#/components/schemas/YearPlay"
+          }
+        },
         "additionalProperties": false
       },
       "Health": {

@@ -8,6 +8,7 @@ from scrobbler.schemas import (
     LoginSchema,
     PasswordSchema,
     RegisterSchema,
+    TimezoneSchema,
     TokenSchema,
     UserSchema,
 )
@@ -87,4 +88,23 @@ def set_password(body):
 @blp.response(200, UserSchema)
 def me():
     """Current user"""
+    return g.user
+
+
+@blp.route("/timezone", methods=["PUT"])
+@authenticated(blp)
+@blp.arguments(TimezoneSchema)
+@blp.response(200, UserSchema)
+@blp.alt_response(400, schema=ErrorSchema, description="Not a timezone name")
+def set_timezone(body):
+    """Set your timezone
+
+    Decides where your listening year starts and ends, for your Year Unwrapped report. Give
+    an IANA name such as `Europe/London`. Reports already built keep the timezone they were
+    built in.
+    """
+    try:
+        accounts.set_timezone(g.user, body["timezone"])
+    except accounts.AccountError as err:
+        abort(400, code=err.code, message=err.message)
     return g.user

@@ -12,6 +12,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from scrobbler import metrics
 from scrobbler.extensions import db
 from scrobbler.models import ApiApp, AuthToken, Session, UiToken, User
+from scrobbler.services import timezones
 
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_.-]{2,32}$")
 MIN_PASSWORD_LENGTH = 8
@@ -95,6 +96,15 @@ def set_password(user: User, new_password: str, current_password: str | None = N
     db.session.commit()
     metrics.password_changes_total.labels(kind=kind).inc()
     return kind
+
+
+def set_timezone(user: User, name: str) -> None:
+    """Set where a user's listening year starts and ends. Raises AccountError for a name
+    that isn't an IANA timezone. Reports already built keep the zone they were cut in."""
+    if not timezones.is_valid(name):
+        raise AccountError("invalid_timezone", "That isn't a timezone name, like Europe/London")
+    user.timezone = timezones.resolve(name).key
+    db.session.commit()
 
 
 # --- UI bearer tokens ----------------------------------------------------------

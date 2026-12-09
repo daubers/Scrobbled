@@ -80,6 +80,7 @@ def test_ui_routes_declare_bearer_auth(fed_spec):
         ("/api/v1/auth/oidc/login", "get"),
         ("/api/v1/auth/oidc/callback", "get"),
         ("/api/v1/auth/oidc/exchange", "post"),
+        ("/api/v1/public/year/{token}", "get"),
         ("/api/v1/federation/profiles/{username}", "get"),
         ("/api/v1/federation/profiles/{username}/avatar", "get"),
         ("/api/v1/federation/profiles/{username}/posts/{post_uuid}", "get"),

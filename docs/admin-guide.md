@@ -66,6 +66,7 @@ read **Putting it behind TLS** below — the quick start above serves plain HTTP
 | `AVATAR_GRAVATAR_ENABLED` | api | off | Lets users use their Gravatar as their profile image. The api then calls gravatar.com (outbound HTTPS needed), sending it a SHA-256 hash of the user's email address; browsers never contact Gravatar |
 | `ART_UPLOAD_MAX_BYTES` | api | 5 MB | Largest image a user may upload as their own album art. A reverse proxy in front of the api needs a body limit at least this large |
 | `IMPORT_MAX_BYTES` | api | 200 MB | Largest export file accepted |
+| `YEAR_REPORT_POLL_SECONDS` | worker | `900` | How often the worker looks for a Year Unwrapped report that has come due. Each user's report for the year just ended is built after their own 1 January (their account timezone, UTC by default) and only in the following 31 days, so the poll does nothing the rest of the year. Older years are built by hand with `flask year-report generate` |
 | `WORKER_METRICS_PORT` | worker | `9101` | The worker's Prometheus metrics port |
 | `API_BASE_URL` | ui image | `http://localhost:5050` | Where the browser reaches the API — written into `config.js` and the CSP |
 
